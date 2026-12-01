@@ -1,0 +1,6 @@
+# secrets and per-machine files
+token.txt
+setup.html
+log.txt
+__pycache__/
+*.part
