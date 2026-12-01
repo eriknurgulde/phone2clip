@@ -2,167 +2,231 @@
 
 **Copy on your iPhone, press Ctrl+V on your Windows PC.**
 
-Phone2Clip sends what you copy or share on your phone (images, screenshots, text, files, videos) straight onto your Windows clipboard. There's no app to open on the PC and no cable or cloud drive. You don't have to be on the same Wi-Fi either.
+Phone2Clip sends what you copy or share on your phone (images, screenshots, text, files, videos) straight onto your Windows clipboard. There's no app to open on the PC and no cable or cloud drive, and your phone and PC don't need to be on the same Wi-Fi.
 
-```
-iPhone                               Windows PC
-──────                               ──────────
-copy an image  ──┐
-or Share → "To   ├──  HTTPS  ──▶  Phone2Clip  ──▶  clipboard  ──▶  Ctrl+V
- Laptop"         ┘   (secret key)  (background)
-double-tap the back of the phone
-```
+<p align="center"><img src="docs/09-notification.png" width="360" alt="iPhone notifications: Image on clipboard, Text copied"></p>
 
 ## When to use it
 
-- You took a **screenshot or photo** on your phone and want it in a document, chat, email or design tool on your PC *right now*.
-- You copied **text** on your phone (an address, a code, a message) and want to paste it on the PC.
-- You want to move a **video, PDF or other file** from phone to PC without AirDrop, which Windows doesn't have.
-- Your phone and PC are on **different networks**: PC on home Wi-Fi, phone on mobile data, or the PC on your phone's hotspot.
+- You took a **screenshot or photo** on your phone and need it in a document, chat, email or design tool on your PC *right now*.
+- You copied **text** on your phone (an address, a code, a message) and want to paste it on your PC.
+- You want to move a **video, PDF or other file** from phone to PC. Windows has no AirDrop.
+- It works even when your phone is on **mobile data** and your PC is on **home Wi-Fi**.
 
-**It's not for:** syncing in the other direction (PC → phone), or bulk photo backups. Use iCloud or Google Photos for those.
+**Not for:** PC → phone, or backing up your whole photo library. Use iCloud or Google Photos for those.
 
-## What happens when you send something
+---
 
-| You send | On the PC, Ctrl+V pastes |
-|---|---|
-| Copied text | the text |
-| Image or screenshot (PNG, JPEG, HEIC, …) | the image |
-| Video, PDF, any file | the file. Paste into File Explorer, Telegram, WhatsApp, Slack, email, … |
-| Several items in a row | all of them together, as files |
+## Before you start (5 minutes, one time)
 
-Everything except text is also saved in `Pictures\FromPhone`. Press **Win+V** on the PC to see your clipboard history: text and images, but not files. If Win+V is empty, turn it on in *Settings → System → Clipboard → Clipboard history*.
+You need three things. If you already have them, skip ahead.
 
-## Requirements
+| What | Why | How to get it |
+|---|---|---|
+| **A Windows 10 or 11 PC** | It receives the items | – |
+| **Python** (free) | Phone2Clip is written in Python | Download from [python.org/downloads](https://www.python.org/downloads/) and run it. On the first screen, **tick "Add python.exe to PATH"**, then click *Install Now*. |
+| **Tailscale** (free) | Lets your phone reach your PC from any network, without a VPN on the phone | Download from [tailscale.com/download](https://tailscale.com/download), install it on the **PC only**, and sign in with Google, Microsoft or Apple. |
 
-- Windows 10 or 11.
-- [Python 3.10+](https://www.python.org/downloads/). Tick *"Add python.exe to PATH"* when installing.
-- An iPhone with the Shortcuts app. Any other phone can use the web page instead; see [Android and other phones](#android-and-other-phones).
-- **Optional but recommended:** [Tailscale](https://tailscale.com/download) (free) on the PC, so it works from anywhere. You do **not** need Tailscale running on the phone.
+> Don't want Tailscale? You can skip it. Phone2Clip then only works while the phone and PC are on the **same Wi-Fi** (or the PC is on the phone's hotspot). See [No Tailscale](#no-tailscale-same-wi-fi-only).
 
-## 1. Install on the PC (2 minutes)
+You also need an **iPhone** with the free **Shortcuts** app, which is already installed on most iPhones. For Android, see [Android and other phones](#android-and-other-phones).
 
-1. Download this repository (**Code → Download ZIP**) and unzip it somewhere permanent, e.g. `C:\Users\<you>\phone2clip`. The background task runs from this folder, so don't leave it in Downloads.
-2. *(For "works from anywhere")* Install Tailscale on the PC and sign in. The first time, Funnel may print a link asking you to enable it for your account: open it, approve, and run the installer again.
-3. Open PowerShell in the folder and run:
+---
+
+## Step 1: Download Phone2Clip
+
+1. At the top of this page, click the green **Code** button, then **Download ZIP**.
+
+   <img src="docs/01-download-zip.png" width="640" alt="GitHub Code button, Download ZIP">
+
+2. Open your **Downloads** folder. Right-click **phone2clip-main.zip** → **Extract All…** → **Extract**.
+3. Move the extracted **phone2clip-main** folder somewhere it can stay for good, e.g. your user folder (`C:\Users\<you>\`). Phone2Clip runs from this folder in the background, so **don't delete or move it later**.
+
+## Step 2: Install it on the PC
+
+1. Open the **phone2clip-main** folder. **Right-click an empty spot** inside it and choose **Open in Terminal**.
+
+   <img src="docs/02-open-terminal.png" width="640" alt="Right-click in the folder, Open in Terminal">
+
+   *On Windows 10:* hold **Shift**, right-click an empty spot, and choose **Open PowerShell window here**.
+
+2. Copy this line, paste it into the window (right-click pastes), and press **Enter**:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-The installer:
-- installs the two Python packages it needs (Pillow and pillow-heif),
-- creates a random secret key,
-- registers a background task that starts at login and after unlocking,
-- publishes the receiver at `https://<your-pc>.<tailnet>.ts.net/p2c` with Tailscale Funnel,
-- and opens a **setup page with QR codes**. Keep that page private, because it contains your key.
+3. Wait about a minute. When it finishes, you'll see a green **Done**:
 
-No Tailscale? Run `install.ps1 -LanOnly`. Then it only works while the phone is on the **same network** as the PC, for example the same Wi-Fi or the PC on the phone's hotspot. Allow Python through the firewall if Windows asks.
+   <img src="docs/03-install.png" width="640" alt="Installer output ending with Done">
 
-## 2. Set up the iPhone Shortcut (3 minutes)
+   **First time using Tailscale Funnel?** The window may show a link and ask you to enable Funnel. Open the link, click **Enable**, then run the same command again.
 
-1. **Copy your URL.** Scan **QR 1** on the setup page with the iPhone Camera and open it. Tap Safari's address bar, select all, **Copy**.
-2. Open **Shortcuts** → **+** → name it **To Laptop**.
-3. Tap the **ⓘ** (info) button → turn on **Show in Share Sheet**. In the top block, set:
-   - *Receive* **Any** input *from* **Share Sheet**
-   - *If there's no input:* **Get Clipboard**
-4. Add these actions:
-   1. **Repeat with Each**, item in **Shortcut Input**
-   2. *(inside the Repeat)* **Get Contents of URL**
-      - URL: paste the link you copied, then at the very end (after `name=`) insert the variable **Repeat Item → Name**
-      - Tap **Show More**: Method **POST**, Request Body **File**, File **Repeat Item**
-   3. *(inside the Repeat)* **Show Notification**, text: the **Contents of URL** variable
-   4. **End Repeat**
-5. **One-gesture trigger:** Settings → Accessibility → Touch → **Back Tap** → **Double Tap** → **To Laptop**.
+4. A **setup page with two QR codes** opens in your browser. Leave it open for the next step. Keep this page private, because it contains your secret key.
 
-The finished shortcut is:
+That's it for the PC. Phone2Clip now runs quietly in the background and starts by itself whenever you log in.
 
-```
-Receive Any from Share Sheet · If there's no input: Get Clipboard
-Repeat with each item in Shortcut Input
-    Get Contents of URL  (POST, File = Repeat Item)
-    Show Notification    (Contents of URL)
-End Repeat
-```
+## Step 3: Copy your personal link to the iPhone
 
-Don't add "Convert to PNG". It makes photos several times bigger and breaks text and video. The PC handles every format itself.
+1. Point the **iPhone Camera** at **QR code 1** on the setup page and tap the link that appears. Safari opens.
 
-## 3. Use it
+   <img src="docs/04-setup-page.png" width="640" alt="Setup page with two QR codes; scan code 1">
 
-| To send… | Do this on the phone | Then on the PC |
+2. In Safari, **tap the address bar**, then **Select All** → **Copy**.
+
+   <img src="docs/05-copy-url.png" width="320" alt="Safari address bar selected, Copy">
+
+> These images use example values. Your address and key will be different, and that's expected.
+
+## Step 4: Make the "To Laptop" Shortcut
+
+Open the **Shortcuts** app → tap **+** (top right) → tap the name at the top and call it **To Laptop**.
+
+**4a. What it receives.**
+
+1. Tap the **ⓘ** button at the bottom of the screen and turn on **Show in Share Sheet** (C). Tap **Done**. A **Receive … from Share Sheet** block now appears at the top of your shortcut.
+2. In that block, tap the blue input types and choose **Any** (A).
+3. Under *If there's no input*, tap **Continue** and change it to **Get Clipboard** (B). That's what lets Back Tap send whatever you've copied.
+
+<img src="docs/06-shortcut-input.png" width="320" alt="Receive Any from Share Sheet, If there's no input: Get Clipboard, Show in Share Sheet on">
+
+**4b. The actions.** Use the search bar at the bottom to add these, in order:
+
+1. **Repeat with Each**: tap its input and choose **Shortcut Input**.
+2. **Get Contents of URL**: drag it *inside* the Repeat.
+   - Tap the URL field and **paste** your link (D). It ends with `name=`.
+   - With the cursor at the very end, tap **Repeat Item** above the keyboard, tap it again, and choose **Name**.
+   - Tap the **⌄ / Show More** arrow: set **Method** to **POST**, **Request Body** to **File**, and **File** to **Repeat Item** (E).
+3. **Show Notification**: inside the Repeat, under Get Contents of URL. Tap its text and choose **Contents of URL** (G). It tells you what arrived.
+
+<img src="docs/07-shortcut-actions.png" width="480" alt="Repeat, Get Contents of URL with POST/File/Repeat Item, Show notification">
+
+Tap **Done**.
+
+> Don't add a "Convert to PNG" step. It makes photos several times bigger and breaks text and video. The PC handles every format by itself.
+
+## Step 5: Turn on Back Tap (one-gesture sending)
+
+On the iPhone: **Settings → Accessibility → Touch → Back Tap → Double Tap** → scroll down to *Shortcuts* and pick **To Laptop** (F).
+
+<img src="docs/08-back-tap.png" width="320" alt="Back Tap, Double Tap, To Laptop selected">
+
+## Step 6: Test it
+
+1. On the iPhone, copy some text, for example from Notes.
+2. **Double-tap the back of the iPhone.** A notification says **Text copied (… chars)**.
+3. On the PC, click into any text box and press **Ctrl+V**.
+
+If the notification says something else, see [What the notification means](#what-the-notification-means).
+
+---
+
+## Everyday use
+
+| To send… | On the iPhone | Then on the PC |
 |---|---|---|
-| Something you copied (image or text) | **Double-tap the back** of the phone | Ctrl+V |
-| Photos or videos | Photos → select → **Share → To Laptop** | Ctrl+V |
-| A file | Files app → **Share → To Laptop** | Ctrl+V in Explorer or a chat |
+| Something you **copied** (image or text) | **Double-tap the back** of the phone | Ctrl+V |
+| **Photos or videos** | Photos → select → **Share → To Laptop** | Ctrl+V |
+| A **file** (PDF, document, …) | Files app → **Share → To Laptop** | Ctrl+V in File Explorer or a chat |
 
-The notification tells you exactly what arrived:
+What Ctrl+V pastes on the PC:
+
+| You sent | Ctrl+V pastes |
+|---|---|
+| Text | the text |
+| One image or screenshot (PNG, JPEG, HEIC…) | the image |
+| A video, PDF or any other file | the file. Paste it into File Explorer, Telegram, WhatsApp, Slack, email… |
+| Several items in a row | all of them together, as files |
+
+- **Saved copies:** everything except text is also saved in **Pictures → FromPhone**.
+- **Clipboard history:** press **Win+V** on the PC to see your recent text and images. If Win+V shows nothing, turn it on in *Settings → System → Clipboard → Clipboard history*.
+
+### What the notification means
 
 | Notification | Meaning |
 |---|---|
-| `Text copied (42 chars)` / `Image on clipboard (512 KB)` | Done. Press Ctrl+V. |
-| `3 items ready to paste together` | Several items: paste them in Explorer or a chat app. |
-| `Wrong key` | The key in the Shortcut URL is wrong or cut off. Copy it again from QR 1. |
-| `Phone sent an empty item` | iOS sent nothing for that item. Try sharing it again. |
-| Error page or `Bad Gateway` | The URL is missing `/p2c`, or the PC is off or asleep. |
-| No notification at all | The Shortcut got no input. Check the top block from step 2.3. |
+| `Text copied (42 chars)` / `Image on clipboard (512 KB)` | It worked. Press Ctrl+V. |
+| `3 items ready to paste together` | Several items: paste them in File Explorer or a chat app. |
+| `Wrong key` | The link in the Shortcut is wrong or cut off. Redo [Step 3](#step-3-copy-your-personal-link-to-the-iphone) and paste it again. |
+| `Phone sent an empty item` | iOS sent nothing for that item. Share it again. |
+| An error page or `Bad Gateway` | The PC is off or asleep, or the link is missing `/p2c`. |
+| **No notification at all** | The Shortcut got no input. Check step 4a: **Get Clipboard** under *If there's no input*. |
+
+---
 
 ## Optional: faster photo uploads
 
-When iOS shares a photo with a Shortcut, it sends a full-quality JPEG, often 7–8 MB. On a slow connection that takes 30 seconds or more. To send a smaller file with no visible quality loss, add this inside the Repeat, above **Get Contents of URL**:
+When iOS shares a photo, it sends a full-quality JPEG of 7–8 MB, which can take 30 seconds on mobile data. To send a ~2 MB version with no visible quality loss, add these inside the Repeat, **above** Get Contents of URL:
 
 ```
-Get Type of Repeat Item
-If Type contains "Image"
-    Convert Image  Repeat Item → HEIF, Quality 90%
-    Set Variable   Item = Converted Image
+Get Type of  Repeat Item
+If  Type  contains  Image
+    Convert Image  Repeat Item  to HEIF   (Quality 90%)
+    Set Variable  Item  to  Converted Image
 Otherwise
-    Set Variable   Item = Repeat Item
+    Set Variable  Item  to  Repeat Item
 End If
 ```
 
-…and set **Get Contents of URL → File** to **Item**. Photos become about 2 MB and keep their quality, while videos, files and text are untouched.
+Then change **Get Contents of URL → File** to **Item**. Videos, files and text are untouched.
 
-## Works from anywhere: how and how safe
+## Is it safe?
 
-- **Tailscale Funnel** gives your PC a public HTTPS address such as `https://my-pc.tail1234.ts.net`. Phone2Clip only adds the path `/p2c`, and anything you already serve at other paths is left alone.
-- **Every request needs the secret key.** Without it, the server just answers "not found". The key is 22 random characters, far too many to guess.
-- **It only receives.** Nothing on your PC can be read or downloaded through it.
-- **If someone got your key,** they could put junk on your clipboard or into `Pictures\FromPhone`. To stop that, rotate the key: `install.ps1 -NewKey`, then re-copy the URL into the Shortcut.
-- If you'd rather not be on the public internet at all, use `-LanOnly`. Or keep the **Tailscale app on the phone always on**: *VPN On Demand* in the iOS app. Then use the private `http://<pc>:8765` address.
+- **Private by default.** Tailscale Funnel gives your PC a public HTTPS address such as `https://my-pc.tail1234.ts.net`. Phone2Clip only uses the path `/p2c`, and anything else you serve is left alone.
+- **Every request needs your secret key.** Without it, the PC just answers "not found". The key is 22 random characters, far too many to guess.
+- **It only receives.** Nobody can read or download anything from your PC through it.
+- **If your key leaks,** for example in a screenshot of your Shortcut, the worst someone can do is drop junk on your clipboard. To get a new key, run `install.ps1 -NewKey` in the folder, then redo Step 3 and paste the new link into the Shortcut.
 
-## Battery and performance
+## Battery
 
-- **PC:** the server sits idle at **0% CPU** and about 30–45 MB of RAM. It only works for the moment something arrives. It won't keep the PC awake, so if the PC is asleep, sending fails until it wakes.
+- **PC:** idle at **0% CPU** and about 30–45 MB of RAM. It only does work in the moment something arrives. It doesn't keep the PC awake, so if the PC is asleep, sending fails until it wakes.
 - **Phone:** nothing runs in the background. The Shortcut only runs when you trigger it.
-- **Speed:** text arrives instantly. Images take as long as the upload does, around 1–2 s per MB through Funnel.
+
+## No Tailscale (same Wi-Fi only)
+
+Run the installer like this instead:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -LanOnly
+```
+
+If Windows asks whether to allow Python on the network, click **Allow**. Everything else is the same, but sending only works while the phone and PC are on the same network.
 
 ## Android and other phones
 
-Open **QR 2** (the web page) in any phone browser and add it to your Home Screen. You can pick photos, videos or files, or paste text and images into the box. On Android you can also make a one-tap shortcut with an app like *HTTP Shortcuts*. Set it to POST the shared file to the same URL as the iPhone Shortcut.
+Scan **QR code 2** on the setup page. It opens a simple upload page in any phone browser: pick photos, videos or files, or paste text and images into the box. Add it to your Home Screen for one-tap access. Android users can also make a one-tap shortcut with an app like *HTTP Shortcuts*. Set it to POST the shared file to the same link as in Step 3.
 
 ## Troubleshooting
 
-- **Nothing arrives:** check that the task is running (`Get-ScheduledTask Phone2Clip`) and look at `log.txt` in the install folder. It records every request, with the key masked.
-- **The PC was asleep:** the task restarts the receiver on unlock. Just send again.
-- **HEIC photos open as files instead of images:** run `pip install pillow-heif` again.
-- **Viewing `.heic` files in Windows Photos:** install *HEIF Image Extensions* from the Microsoft Store. Pasting works without it.
+| Problem | Fix |
+|---|---|
+| `python` is not recognized | Reinstall Python and **tick "Add python.exe to PATH"**, then close and reopen the terminal. |
+| "running scripts is disabled" | Use the exact command from Step 2. It includes `-ExecutionPolicy Bypass`. |
+| Nothing arrives | Open `log.txt` in the phone2clip folder: it records every request, with the key hidden. Check that the task exists by running `Get-ScheduledTask Phone2Clip` in a terminal. |
+| The PC was asleep | Phone2Clip restarts when you unlock the PC. Just send again. |
+| HEIC photos arrive as files, not images | In the folder, run `python -m pip install pillow-heif`, then log out and back in. |
+| Can't open `.heic` files in Windows Photos | Install **HEIF Image Extensions** from the Microsoft Store. Pasting works without it. |
+| Lost the setup page | Run the installer again. It keeps your key and reopens the page. |
 
 ## Uninstall
+
+In the phone2clip folder, open the terminal (Step 2) and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 ```
 
-This removes the background task and the Funnel path. Files in `Pictures\FromPhone` are kept.
+This removes the background task and the public address. Your files in Pictures → FromPhone are kept. Then delete the folder and the Shortcut.
 
-## Files
+## What's in this folder
 
-| File | Purpose |
+| File | What it is |
 |---|---|
-| `phone2clip.py` | The receiver: a small HTTP server that writes to the Windows clipboard |
-| `install.ps1` | Installs dependencies, the key, the background task and Funnel, and makes the QR setup page |
-| `uninstall.ps1` | Removes the task and the Funnel path |
-| `token.txt`, `setup.html`, `log.txt` | Created on your PC. Private; never committed |
+| `phone2clip.py` | The receiver: a small background server that puts items on the Windows clipboard |
+| `install.ps1` | Installs everything and opens the QR setup page |
+| `uninstall.ps1` | Removes the background task and the public address |
+| `docs/` | Images used in this guide |
+| `token.txt`, `setup.html`, `log.txt` | Created on your PC by the installer. Private and never uploaded |
 
 ## License
 
