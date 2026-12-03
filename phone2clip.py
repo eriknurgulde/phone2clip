@@ -98,6 +98,70 @@ def add_to_batch(path, started):
     return len(BATCH)
 
 
+u32.GetClipboardData.argtypes = [W.UINT]; u32.GetClipboardData.restype = W.HANDLE
+u32.IsClipboardFormatAvailable.argtypes = [W.UINT]; u32.IsClipboardFormatAvailable.restype = W.BOOL
+# Password managers mark secrets with these formats; we never hand those out.
+PRIVATE_FORMATS = [u32.RegisterClipboardFormatW(n) for n in
+                   ("ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore")]
+MAX_SEND = 300 * 1024 * 1024
+
+
+def read_clipboard():
+    """Returns (kind, payload): ('private'|'empty', None), ('text', str), ('image', PIL.Image) or ('files', [paths])."""
+    with CLIP_LOCK:
+        for _ in range(40):
+            if u32.OpenClipboard(None):
+                break
+            time.sleep(0.05)
+        else:
+            raise RuntimeError("clipboard busy")
+        try:
+            if any(u32.IsClipboardFormatAvailable(f) for f in PRIVATE_FORMATS):
+                return "private", None
+            has_files = u32.IsClipboardFormatAvailable(CF_HDROP)
+            has_image = u32.IsClipboardFormatAvailable(CF_DIB) or u32.IsClipboardFormatAvailable(CF_PNG)
+            text = None
+            if not (has_files or has_image) and u32.IsClipboardFormatAvailable(CF_UNICODETEXT):
+                h = u32.GetClipboardData(CF_UNICODETEXT)
+                p = k32.GlobalLock(h)
+                text = ctypes.wstring_at(p)
+                k32.GlobalUnlock(h)
+        finally:
+            u32.CloseClipboard()
+    if text:
+        return "text", text
+    if (has_files or has_image) and Image:
+        from PIL import ImageGrab
+        got = ImageGrab.grabclipboard()
+        if isinstance(got, list) and got:
+            return "files", got
+        if got is not None and not isinstance(got, list):
+            return "image", got
+    return "empty", None
+
+
+def pack_files(paths):
+    """One file -> (name, bytes); several files or a folder -> a zip."""
+    import zipfile
+    if len(paths) == 1 and os.path.isfile(paths[0]):
+        if os.path.getsize(paths[0]) > MAX_SEND:
+            raise ValueError("file is over 300 MB")
+        return os.path.basename(paths[0]), open(paths[0], "rb").read()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        for p in paths:
+            if os.path.isdir(p):
+                for root, _, files in os.walk(p):
+                    for f in files:
+                        full = os.path.join(root, f)
+                        z.write(full, os.path.relpath(full, os.path.dirname(p)))
+            else:
+                z.write(p, os.path.basename(p))
+            if buf.tell() > MAX_SEND:
+                raise ValueError("files are over 300 MB")
+    return "From laptop.zip", buf.getvalue()
+
+
 def clip_files(paths):
     data = "".join(p + "\0" for p in paths) + "\0"
     dropfiles = struct.pack("<IiiII", 20, 0, 0, 0, 1)  # pFiles, pt.x, pt.y, fNC, fWide
@@ -134,6 +198,7 @@ body{font-family:-apple-system,sans-serif;margin:16px;background:#111;color:#eee
 </style></head><body>
 <label class=btn>Choose photos, videos or files<input id=f type=file multiple hidden></label>
 <div id=paste contenteditable>Tap here, hold and Paste (image or text)</div>
+<a class=btn style="background:#30d158;text-decoration:none" href="clip?k=__TOKEN__" target=_blank>Get the laptop's clipboard</a>
 <div id=msg></div>
 <script>
 const msg=document.getElementById('msg');
@@ -170,8 +235,53 @@ class H(http.server.BaseHTTPRequestHandler):
             return q
         self.reply(404, "Wrong key")
 
+    def send_clip(self):
+        """Laptop -> phone: hand out whatever is on the Windows clipboard right now."""
+        t0 = time.time()
+        try:
+            kind, data = read_clipboard()
+            if kind in ("private", "empty"):
+                # 204 = nothing to copy; the Shortcut shows a notice instead of overwriting the phone clipboard
+                self.send_response(204)
+                self.send_header("X-Phone2Clip", "Laptop clipboard is " + ("private (password manager)" if kind == "private" else "empty"))
+                self.end_headers()
+                info = kind
+            elif kind == "text":
+                body = data.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers(); self.wfile.write(body)
+                info = f"text {len(data)} chars"
+            elif kind == "image":
+                buf = io.BytesIO()
+                data.save(buf, "PNG")
+                body = buf.getvalue()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Disposition", 'inline; filename="From laptop.png"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers(); self.wfile.write(body)
+                info = f"image {len(body)//1024} KB"
+            else:
+                import mimetypes
+                name, body = pack_files(data)
+                ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(name))
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers(); self.wfile.write(body)
+                info = f"files {len(data)} -> {name} {len(body)//1024} KB"
+        except Exception as e:
+            self.reply(500, f"Laptop error: {e}")
+            info = f"ERROR {e!r}"
+        self.log(f"SEND {info} {int((time.time()-t0)*1000)}ms")
+
     def do_GET(self):
         if self.authed() is None: return
+        if urllib.parse.urlparse(self.path).path.rstrip("/").endswith("/clip"):
+            return self.send_clip()
         body = PAGE.replace("__TOKEN__", TOKEN).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")

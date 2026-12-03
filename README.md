@@ -1,6 +1,6 @@
 # Phone2Clip
 
-**Copy on your iPhone, press Ctrl+V on your Windows PC.**
+**Copy on your iPhone, press Ctrl+V on your Windows PC. And back the other way.**
 
 Phone2Clip sends what you copy or share on your phone (images, screenshots, text, files, videos) straight onto your Windows clipboard. There's no app to open on the PC and no cable or cloud drive, and your phone and PC don't need to be on the same Wi-Fi.
 
@@ -13,7 +13,9 @@ Phone2Clip sends what you copy or share on your phone (images, screenshots, text
 - You want to move a **video, PDF or other file** from phone to PC. Windows has no AirDrop.
 - It works even when your phone is on **mobile data** and your PC is on **home Wi-Fi**.
 
-**Not for:** PC → phone, or backing up your whole photo library. Use iCloud or Google Photos for those.
+- **The other way too:** copy something on the PC, triple-tap the back of your iPhone, and paste it on the phone. See [PC → phone](#pc--phone-from-laptop).
+
+**Not for:** backing up your whole photo library. Use iCloud or Google Photos for that.
 
 ---
 
@@ -154,6 +156,41 @@ What Ctrl+V pastes on the PC:
 
 ---
 
+## PC → phone ("From Laptop")
+
+Copy anything on the PC (text, an image or screenshot, or files in File Explorer), then **triple-tap the back of your iPhone**. It's now on the phone's clipboard, ready to paste.
+
+**Make a second Shortcut** (Shortcuts → **+** → name it **From Laptop**) with these actions:
+
+```
+Get Contents of URL   https://<your address>/p2c/clip?k=<your key>     (Method: GET)
+If  Contents of URL  has any value
+    Copy to Clipboard   Contents of URL
+    Show Notification   "Copied from laptop"
+Otherwise
+    Show Notification   "Laptop clipboard is empty or private"
+End If
+```
+
+For the URL, take your link from Step 3 and change the end: `/p2c/up?k=…&name=` becomes **`/p2c/clip?k=…`** (keep your key, and delete `&name=`).
+
+Then: **Settings → Accessibility → Touch → Back Tap → Triple Tap → From Laptop**.
+
+| Copied on the PC | Arrives on the phone as |
+|---|---|
+| Text | text |
+| An image or screenshot | an image |
+| One file in File Explorer | that file. Paste it into Files, Mail, chats… |
+| Several files or a folder | one `From laptop.zip` |
+
+- **Passwords stay private.** Anything a password manager copies (1Password, Bitwarden, KeePass, …) is marked as private, and Phone2Clip refuses to hand it out.
+- **Size limit:** 300 MB per send.
+- **Other phones:** the web page from QR code 2 has a **Get the laptop's clipboard** button.
+
+> ⚠️ With this feature, your secret key also **reads** your PC clipboard. Keep it private, and rotate it (`install.ps1 -NewKey`) if it was ever shown in a screenshot or shared.
+
+---
+
 ## Optional: faster photo uploads
 
 When iOS shares a photo, it sends a full-quality JPEG of 7–8 MB, which can take 30 seconds on mobile data. To send a ~2 MB version with no visible quality loss, add these inside the Repeat, **above** Get Contents of URL:
@@ -174,8 +211,8 @@ Then change **Get Contents of URL → File** to **Item**. Videos, files and text
 
 - **Private by default.** Tailscale Funnel gives your PC a public HTTPS address such as `https://my-pc.tail1234.ts.net`. Phone2Clip only uses the path `/p2c`, and anything else you serve is left alone.
 - **Every request needs your secret key.** Without it, the PC just answers "not found". The key is 22 random characters, far too many to guess.
-- **It only receives.** Nobody can read or download anything from your PC through it.
-- **If your key leaks,** for example in a screenshot of your Shortcut, the worst someone can do is drop junk on your clipboard. To get a new key, run `install.ps1 -NewKey` in the folder, then redo Step 3 and paste the new link into the Shortcut.
+- **What the key unlocks:** sending items to your PC clipboard, and reading what's currently on it (the [PC → phone](#pc--phone-from-laptop) feature). Nothing else on your PC can be reached: no files, folders or screen. Password-manager copies are never handed out.
+- **If your key leaks,** for example in a screenshot of your Shortcut, run `install.ps1 -NewKey` in the folder, then redo Step 3 and paste the new link into your Shortcuts.
 
 ## Battery
 
