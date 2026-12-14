@@ -309,6 +309,16 @@ class H(http.server.BaseHTTPRequestHandler):
             os.remove(tmp)
             self.reply(400, "Phone sent an empty item (nothing changed on the laptop)")
             return self.log(f"EMPTY {info}")
+        # A shared/copied link: iOS downloads the page and sends its HTML, but the
+        # link itself arrives as the name. Copy the link, not the page.
+        raw_name = self.path.split("name=", 1)[1] if "name=" in self.path else ""
+        link = urllib.parse.unquote(raw_name).strip()
+        if re.match(r"https?://\S+$", link) and "html" in (self.headers.get("Content-Type") or "").lower():
+            os.remove(tmp)
+            BATCH.clear()
+            clip_text(link)
+            self.reply(200, f"Link copied: {link[:60]}")
+            return self.log(f"link {link[:80]!r} ({size}B page ignored)")
         kind, ext = sniff(head, name)
         name_ext = os.path.splitext(name)[1].lower()
         try:
